@@ -6,8 +6,8 @@
   <title>迈克尔逊干涉实时计数</title>
   <meta name="theme-color" content="#15803d" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/app.css?v=3" />
-  <script src="vendor/ort/ort.wasm.min.js?v=3"></script>
+  <link rel="stylesheet" href="css/app.css?v=4" />
+  <script src="vendor/ort/ort.wasm.min.js?v=4"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -20,17 +20,11 @@
           <button id="btnUpload" class="btn" type="button">导入本地视频</button>
           <input id="fileInput" type="file" accept="video/*" hidden />
         </div>
-        <div class="demo-row">
-          <button id="btnDemoGreen" class="btn btn-sm btn-demo" type="button">绿光实时演示</button>
-          <button id="btnDemoGrid" class="btn btn-sm btn-demo" type="button">亮室网格演示</button>
-        </div>
-
         <div id="statusStrip" class="status-strip" data-state="idle">
           <span class="status-left">
             <span class="status-dot"></span>
             <span id="statusText">正在准备</span>
           </span>
-          <span id="engineTag" class="engine-tag tabular">加载中</span>
         </div>
       </section>
 
@@ -116,8 +110,7 @@
             <div class="main-canvas-wrap">
               <canvas id="mainCanvas" width="800" height="500"></canvas>
               <div id="canvasEmpty" class="canvas-empty">
-                <strong>打开摄像头或点击演示开始实时计数</strong>
-                <span>电脑与手机浏览器本地运行，画面不上传服务器</span>
+                <strong>打开摄像头或导入视频开始实时计数</strong>
               </div>
             </div>
           </div>
@@ -199,10 +192,10 @@
 
   <video id="videoEl" playsinline muted hidden></video>
 
-  <script src="js/preprocess.js?v=3"></script>
-  <script src="js/inference.js?v=3"></script>
-  <script src="js/counter.js?v=3"></script>
-  <script src="js/audio.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/preprocess.js?v=4"></script>
+  <script src="js/inference.js?v=4"></script>
+  <script src="js/counter.js?v=4"></script>
+  <script src="js/audio.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

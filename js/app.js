@@ -329,8 +329,6 @@
         $("statusText").textContent = msg;
       });
       allocateWorkBuffers(info.spec.imgSize);
-      const bkName = info.backend === "webgpu" ? "GPU加速" : "本地运行";
-      $("engineTag").textContent = `${info.spec.label} · ${bkName}`;
       $("btnTierNano").classList.toggle("is-active", tierId === "nano");
       $("btnTierPro").classList.toggle("is-active", tierId === "pro");
       setStatus("idle", sourceKind === "none" ? "就绪，请选择画面来源" : "已切换档位，准备就绪");
@@ -467,13 +465,6 @@
     fileObjectUrl = URL.createObjectURL(f);
     openVideoUrl(fileObjectUrl, "file", null, null, true);
     e.target.value = "";
-  });
-
-  $("btnDemoGreen").addEventListener("click", () => {
-    openVideoUrl("demo/demo_green.mp4", "demo_green", { cx: 0.49, cy: 0.42, half: 0.34 }, 532.0, true);
-  });
-  $("btnDemoGrid").addEventListener("click", () => {
-    openVideoUrl("demo/demo_bright_grid.mp4", "demo_grid", { cx: 0.625, cy: 0.68, half: 0.28 }, 632.8, true);
   });
 
   $("btnToggleRun").addEventListener("click", () => {
