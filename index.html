@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>迈克尔逊干涉实时计数</title>
+  <meta name="theme-color" content="#15803d" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/app.css?v=3" />
+  <script src="vendor/ort/ort.wasm.min.js?v=3"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- Left Rail: Sources + Hero Counter + Controls -->
+    <aside class="control-rail">
+      <section class="panel source-panel">
+        <div class="brand-mark">迈克尔逊干涉实时计数</div>
+        <div class="source-grid">
+          <button id="btnCamera" class="btn btn-primary" type="button">打开摄像头</button>
+          <button id="btnUpload" class="btn" type="button">导入本地视频</button>
+          <input id="fileInput" type="file" accept="video/*" hidden />
+        </div>
+        <div class="demo-row">
+          <button id="btnDemoGreen" class="btn btn-sm btn-demo" type="button">绿光实时演示</button>
+          <button id="btnDemoGrid" class="btn btn-sm btn-demo" type="button">亮室网格演示</button>
+        </div>
+
+        <div id="statusStrip" class="status-strip" data-state="idle">
+          <span class="status-left">
+            <span class="status-dot"></span>
+            <span id="statusText">正在准备</span>
+          </span>
+          <span id="engineTag" class="engine-tag tabular">加载中</span>
+        </div>
+      </section>
+
+      <section class="panel hero-panel">
+        <div class="mode-switch" role="tablist" aria-label="计算模式">
+          <button id="tabDisp" class="mode-tab is-active" role="tab" aria-selected="true" type="button">已知波长算位移</button>
+          <button id="tabWave" class="mode-tab" role="tab" aria-selected="false" type="button">已知位移测波长</button>
+        </div>
+
+        <div id="paramDisp" class="param-box">
+          <div class="param-row">
+            <label class="param-label" for="inputWave">激光波长</label>
+            <div class="input-unit-wrap">
+              <input id="inputWave" class="num-input tabular" type="number" step="0.1" min="200" max="2000" value="532.0" />
+              <span class="input-unit">nm</span>
+            </div>
+          </div>
+          <div class="preset-row">
+            <button class="btn btn-pill is-active" type="button" data-wl="532.0"><span class="wl-dot wl-green"></span>532</button>
+            <button class="btn btn-pill" type="button" data-wl="632.8"><span class="wl-dot wl-red"></span>632.8</button>
+            <button class="btn btn-pill" type="button" data-wl="589.3"><span class="wl-dot wl-yellow"></span>589.3</button>
+            <button class="btn btn-pill" type="button" data-wl="650.0"><span class="wl-dot wl-deepred"></span>650</button>
+          </div>
+        </div>
+
+        <div id="paramWave" class="param-box" hidden>
+          <div class="param-row">
+            <label class="param-label" for="inputDisp">动镜实测位移</label>
+            <div class="input-unit-wrap">
+              <input id="inputDisp" class="num-input tabular" type="number" step="0.1" min="0.1" max="5000" value="10.0" />
+              <span class="input-unit">μm</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="readout-grid">
+          <div class="readout-card">
+            <div class="readout-name">净移动环数</div>
+            <div class="readout-val tabular"><span id="valRings">0.00</span><span class="readout-unit">环</span></div>
+          </div>
+          <div class="readout-card">
+            <div id="outSecondName" class="readout-name">动镜移动距离</div>
+            <div class="readout-val tabular"><span id="valSecond">0.00</span><span id="outSecondUnit" class="readout-unit">μm</span></div>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button id="btnRecord" class="btn btn-dark" type="button">记入实验表</button>
+          <button id="btnExport" class="btn" type="button" disabled>导出实验表格</button>
+        </div>
+      </section>
+
+      <section class="panel settings-panel">
+        <div class="setting-row">
+          <span class="setting-label">速度与精度</span>
+          <div class="segmented">
+            <button id="btnTierNano" class="btn btn-sm btn-pill is-active" type="button">极速实时</button>
+            <button id="btnTierPro" class="btn btn-sm btn-pill" type="button">高精度</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">光线识别</span>
+          <span id="routeLabel" class="route-label">自动检测</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">每满 10 环提示音</span>
+          <button id="btnAudio" class="btn toggle-btn is-on" type="button">已开启</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Stage: Live Vision + Waveform + Recorded Trials -->
+    <section class="stage-col">
+      <div class="vision-panel">
+        <div class="vision-grid">
+          <div class="vision-slot vision-slot-main">
+            <div class="slot-header">
+              <span class="vision-title">实时拍摄画面</span>
+              <span class="vision-title-sub">拖动绿框对准圆环中心</span>
+            </div>
+            <div class="main-canvas-wrap">
+              <canvas id="mainCanvas" width="800" height="500"></canvas>
+              <div id="canvasEmpty" class="canvas-empty">
+                <strong>打开摄像头或点击演示开始实时计数</strong>
+                <span>电脑与手机浏览器本地运行，画面不上传服务器</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="vision-slot vision-slot-preview">
+            <div class="slot-header">
+              <span class="vision-title">条纹中心</span>
+            </div>
+            <div id="previewColorWrap" class="preview-box" data-state="idle">
+              <canvas id="colorCropCanvas" width="210" height="210"></canvas>
+            </div>
+          </div>
+
+          <div class="vision-slot vision-slot-preview">
+            <div class="slot-header">
+              <span class="vision-title">黑白增强对比</span>
+            </div>
+            <div id="previewGrayWrap" class="preview-box" data-state="idle">
+              <canvas id="grayCropCanvas" width="210" height="210"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="vision-controls">
+          <div class="ctrl-group">
+            <button id="btnToggleRun" class="btn-dark-bar is-accent" type="button" disabled>开始计数</button>
+            <button id="btnReset" class="btn-dark-bar" type="button" disabled>归零</button>
+            <button id="btnAutoSnap" class="btn-dark-bar" type="button" disabled>自动套准</button>
+            <button id="btnRecalib" class="btn-dark-bar" type="button" disabled>去网格校平</button>
+            <button id="btnSwitchCam" class="btn-dark-bar" type="button" hidden>切换镜头</button>
+          </div>
+          <div class="ctrl-group">
+            <label class="box-slider-wrap">
+              取景框大小
+              <input id="boxSizeSlider" type="range" min="14" max="46" value="28" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <section class="panel wave-panel">
+        <div class="wave-top">
+          <span class="wave-title">实时累计环数曲线</span>
+          <div class="wave-metrics tabular">
+            <span>方向<b id="statDir">静止</b></span>
+            <span>速度<b id="statRate">0.0</b> 环/秒</span>
+            <span>有效画面<b id="statValid">100%</b></span>
+            <span>刷新率<b id="statFps">--</b> 帧/秒</span>
+          </div>
+        </div>
+        <canvas id="waveCanvas" width="1040" height="126"></canvas>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="table-head">
+          <span class="wave-title">实验记录表</span>
+          <button id="btnClearTrials" class="btn btn-sm" type="button" disabled>清空记录</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>时间</th>
+                <th>模式</th>
+                <th>净移动环数</th>
+                <th>换算结果</th>
+                <th>有效画面</th>
+              </tr>
+            </thead>
+            <tbody id="trialBody">
+              <tr><td colspan="6" class="empty-row">暂无记录，计数后点击「记入实验表」保存一组读数</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <video id="videoEl" playsinline muted hidden></video>
+
+  <script src="js/preprocess.js?v=3"></script>
+  <script src="js/inference.js?v=3"></script>
+  <script src="js/counter.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
+</body>
+</html>

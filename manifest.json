@@ -1,0 +1,10 @@
+{
+  "name": "迈克尔逊干涉实时计数",
+  "short_name": "干涉实时计数",
+  "description": "浏览器本地运行的迈克尔逊干涉圆环实时自动计数工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#15803d",
+  "lang": "zh-CN"
+}
