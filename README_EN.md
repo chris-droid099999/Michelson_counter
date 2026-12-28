@@ -1,25 +1,63 @@
-# Michelson Interferometer Real-Time Counter
+# Michelson Interferometer Fringe Counter (Deep Learning)
 
-[简体中文](README.md) | **English**
+[简体中文](README.md) · [English](README_EN.md)
 
-Live Demo: https://chris-droid099999.github.io/Michelson_counter/
+**Live Web App (GitHub Pages):** <https://chris-droid099999.github.io/Michelson_counter/>
 
-A **pure-frontend, real-time Michelson interferometer fringe counter** designed for college physics labs. Open the web page, enable your camera (or load a video), and count moving interference rings locally in the browser—**no backend server required, and video never leaves your device**.
+An automated Michelson interferometer fringe-counting system for university physics labs, delivered as both a **browser-local real-time web app** and an **offline high-precision desktop workbench**. It handles tilted ellipses, static laser speckle, ghost reflections, auto-exposure jumps, red/yellow lamps, and bright-room millimeter-grid screens, while automatically freezing on blurred or overexposed frames instead of outputting false counts.
 
-## Key Features
-- **100% Local In-Browser Inference**: Powered by self-hosted ONNX Runtime Web (WASM SIMD) with zero external CDN dependencies and PWA offline caching.
-- **Dual-Tier Models**:
-  - **Fast Real-Time (Default)**: `FringeFlow-Nano` (`1.59 MB`, 4-frame input, 29-clip real-phone benchmark `MAE = 1.763`, `r = 0.9908`, `100%` direction accuracy).
-  - **High-Precision Mode**: `M1-Pro` (`18.04 MB`, 6-frame input, `192×192`, ideal for desktop verification).
-- **Automatic 4-Route Scene Adaptation**: Detects laser color (green / red / yellow / mono) and lighting (dark room vs. bright-room grid screen) automatically without manual tuning.
-- **Complete Lab Workflow**: Displacement ↔ wavelength modes, draggable targeting box with auto-snap, blur/overexposure auto-pause, optional 10-ring audio chime, multi-trial table, and CSV export.
-
-## Quick Start
-1. **Online**: Open https://chris-droid099999.github.io/Michelson_counter/ and click **打开摄像头** (Open Camera) to start counting live. You can also try the built-in real demos (**绿光实时演示** / **亮室网格演示**) or import a local `.mp4/.mov/.webm` video.
-2. **Local Preview**: From the full `realtime_web/` directory, run `python local_server.py --port 8788 --open-browser` (or double-click `启动实时网页版.bat`) and visit `http://127.0.0.1:8788/`.
+---
 
 ## Benchmark Summary
-| Tier | Model Size | RTX 4060 GPU | CPU (4 threads) | 29-Clip Real MAE | Direction Acc. |
-|---|---:|---:|---:|---:|---:|
-| **Fast (`FringeFlow-Nano`)** | `1.59 MB` | `180.9 FPS` | `163.8 FPS` | `1.763` | `100.0%` |
-| **Pro (`M1-Pro`)** | `18.04 MB` | `126.4 FPS` | `21.7 FPS` | `1.866` | `100.0%` |
+
+| Method / Tier | Size | 29-Clip Real MAE | Pearson `r` | Direction Acc. | Static Drift | Speed (GPU / CPU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Classical Optical Flow | - | 16.85 rings | 0.796 | 91.7% | 0.06 rings | - |
+| Center Intensity + Hilbert | - | 10.55 rings | 0.440 | 91.7% | 6.87 rings | - |
+| **Desktop 3-Model (`SOTA v2`)** | ~78 MB | **1.48 rings** | **0.995** | **100%** | **0.09 rings** | 8.4 / ~2 FPS |
+| **Web Pro (`M1-Pro`)** | 18.04 MB | 1.87 rings | 0.988 | 100% | 0.24 rings | 126.4 / 21.7 FPS |
+| **Web Fast (`FringeFlow-Nano`)** | **1.59 MB** | **1.763 rings** | **0.991** | **100%** | 0.35 rings | **180.9 / 163.8 FPS** |
+
+- **Zero-Retraining Adaptation**: Validated on 14 public red-laser (632.8 nm), yellow sodium-lamp (589.3 nm), and bright-room grid videos; bright coarse-grid 50-ring case recovered from `0%` valid frames to **`98.6%`** (`+51.26` rings).
+- **Anomaly Rejection**: `0.00425` rings/frame MAE on `Sim-Val v4.3-Hard` with **`99.8%`** speckle-burial recall.
+
+---
+
+## Repository Structure
+
+```text
+Michelson_counter/
+├── index.html, css/, js/, models/, vendor/   # Pure-frontend real-time web app (served at GitHub Pages root)
+├── desktop/                                  # Offline high-precision desktop workbench
+│   ├── 启动工作台.bat
+│   ├── requirements.txt
+│   ├── app/                                  # Self-contained inference & 4-route scene adaptation
+│   ├── models/                               # Final M0 / M1 / M2 PyTorch checkpoints
+│   └── web/                                  # Workbench UI + 6 built-in demo cases
+├── src/                                      # Full Python source (physics simulator, training, distillation, eval)
+└── results/                                  # Key benchmark summaries (CSV / JSON)
+```
+
+---
+
+## Quick Start
+
+### 1. Real-Time Web App (Recommended)
+Open directly on mobile or desktop: <https://chris-droid099999.github.io/Michelson_counter/>
+
+- Runs completely locally via `ONNX Runtime Web` — **no video frames are uploaded**.
+- Supports live camera, local video import, draggable ROI with auto-snap, grid flat-field reset, 10-ring audio chime, and CSV export.
+
+### 2. Offline High-Precision Desktop Workbench
+```bash
+cd desktop
+pip install -r requirements.txt
+# On Windows, double-click desktop/启动工作台.bat
+```
+- Without Python installed, you can open `desktop/web/index.html` directly to inspect the 6 built-in demo cases.
+
+---
+
+## Authors
+
+Luzhe Ding, Ruihao Zhang, Wenzhao Liu (December 2026).

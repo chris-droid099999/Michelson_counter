@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>迈克尔逊干涉计数</title>
+<script src="data/telemetry_bundle.js"></script>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --card: #FFFFFF;
+    --soft: #FAF9F6;
+    --line: #E5E3DC;
+    --line-strong: #CECBC2;
+    --ink: #1C1B19;
+    --ink-2: #4A4843;
+    --muted: #6B6963;
+    --green: #15803D;
+    --green-hover: #116A33;
+    --green-soft: #ECFDF3;
+    --green-line: #B8E6C7;
+    --amber: #E08A00;
+    --amber-text: #9A5500;
+    --amber-soft: #FFFBEB;
+    --amber-line: #FCD34D;
+    --red: #C23B22;
+    --red-soft: #FEF2F0;
+    --red-line: #F5C2BA;
+    --dark-bar: #141514;
+    --dark-btn: #232523;
+    --dark-line: #343734;
+    --font: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    --num: "Bahnschrift", "DIN Alternate", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Seamless fixed 16:9 stage — zero black outer bars, zero resize explosion */
+  #stage {
+    width: 1600px;
+    height: 900px;
+    flex-shrink: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+    transform-origin: center center;
+    position: relative;
+  }
+
+  .tabular {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Light-surface buttons */
+  button {
+    font-family: var(--font);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    padding: 0 12px;
+    height: 36px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  button:hover:not(:disabled) {
+    border-color: #9A968C;
+    background: #FCFBF9;
+  }
+  button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  button.btn-green {
+    background: var(--green);
+    border-color: var(--green);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  button.btn-green:hover:not(:disabled) {
+    background: var(--green-hover);
+    border-color: var(--green-hover);
+  }
+  button.btn-capsule {
+    border-radius: 999px;
+    height: 36px;
+    padding: 0 12px;
+  }
+  button.is-selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  button.btn-link {
+    height: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--line-strong);
+  }
+  button.btn-link:hover {
+    background: transparent;
+    color: var(--ink);
+    text-decoration-color: var(--ink);
+  }
+
+  /* ============================================================
+     LEFT COLUMN: 540 x 900 Control, Parameter & Results Panel
+     ============================================================ */
+  .left-panel {
+    width: 540px;
+    height: 900px;
+    flex-shrink: 0;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    padding: 28px 30px 24px 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: relative;
+  }
+
+  .panel-title {
+    margin: 0;
+    height: 34px;
+    line-height: 34px;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    flex-shrink: 0;
+  }
+
+  /* Row 2: [导入视频] on left + [有效画面 100%] rounded box on right */
+  .import-valid-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+  .valid-pill {
+    height: 44px;
+    border-radius: 8px;
+    padding: 0 18px;
+    border: 1px solid var(--green-line);
+    background: var(--green-soft);
+    color: #14532D;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .valid-pill.is-weak {
+    border-color: var(--amber-line);
+    background: var(--amber-soft);
+    color: #78350F;
+  }
+  .valid-pill.is-paused {
+    border-color: var(--red-line);
+    background: var(--red-soft);
+    color: #882313;
+  }
+
+  /* Unified Calculation Card: Mode Tabs + Input Params + Clear Gap + Results */
+  .calc-card {
+    background: var(--soft);
+    border: 1px solid #E5E3DC;
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .calc-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .calc-tabs button {
+    height: 40px;
+    border-radius: 8px;
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    color: var(--ink-2);
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  .calc-tabs button.is-selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+
+  /* Input Parameter Section inside calc-card */
+  .param-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .param-bar {
+    height: 50px;
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .param-bar-label {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .param-bar-input {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  .param-bar-input input {
+    width: 112px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--soft);
+    padding: 0 10px;
+    text-align: right;
+    font-family: var(--num);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink);
+    outline: none;
+  }
+  .param-bar-input input:focus {
+    border-color: var(--ink);
+    background: var(--card);
+  }
+  .param-bar-unit {
+    font-size: 14.5px;
+    color: var(--muted);
+    min-width: 26px;
+  }
+  .capsule-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .capsule-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* Clear breathing gap + subtle divider separating Inputs from Outputs */
+  .results-divider {
+    margin-top: 4px;
+    padding-top: 18px;
+    border-top: 1px dashed #D6D2C7;
+  }
+  .kv-table {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .kv-row {
+    min-height: 78px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-label {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .kv-val-wrap { text-align: right; }
+  .kv-val {
+    font-family: var(--num);
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kv-val.is-green { color: var(--green); }
+  .kv-val.is-red { color: var(--red); }
+  .kv-val.is-amber { color: var(--amber-text); }
+  .kv-val.is-msg {
+    font-family: var(--font);
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .kv-unit {
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  .warn-note {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--amber-text);
+    display: none;
+  }
+  .warn-note.is-show { display: block; }
+
+  /* Bottom Export & Quiet Footer */
+  .panel-foot {
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .export-btn {
+    width: 100%;
+    height: 44px;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .foot-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .foot-left { display: flex; align-items: center; gap: 16px; }
+
+  /* Slide-Over Import Drawer */
+  .drawer-panel {
+    position: absolute;
+    inset: 0;
+    background: var(--card);
+    padding: 28px 30px 24px 30px;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 20;
+    overflow-y: auto;
+  }
+  .drawer-panel.is-open { display: flex; }
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .drawer-title { margin: 0; font-size: 19px; font-weight: 600; }
+  .drop-box {
+    border: 1.5px dashed var(--line-strong);
+    border-radius: 10px;
+    background: var(--soft);
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .drop-box:hover, .drop-box.is-drag {
+    border-color: var(--green);
+    background: var(--green-soft);
+  }
+  .drop-title { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .drop-sub { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .form-item { display: flex; flex-direction: column; gap: 6px; }
+  .form-item label { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+  .form-item select {
+    height: 38px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    padding: 0 10px;
+    font-family: var(--font);
+    font-size: 13.5px;
+    color: var(--ink);
+    background: var(--card);
+  }
+  .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .num-unit-field {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--card);
+    padding: 0 10px;
+    height: 38px;
+    gap: 4px;
+  }
+  .num-unit-field input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--num);
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
+  }
+  .num-unit-field span { font-size: 13px; color: var(--muted); flex-shrink: 0; }
+  .progress-note {
+    font-size: 13px;
+    color: var(--ink-2);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.48;
+  }
+  .offline-toggle {
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .file-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 8px 12px;
+  }
+  .file-name {
+    font-size: 13px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================
+     RIGHT COLUMN: 1060 x 900
+     Tier 1: Unified Video Box (Top 3 Titles + Video + Bottom Controls) = 398px
+     Tier 2: Tall Dedicated Waveform Card = 264px
+     Tier 3: 2 x 3 Example Grid (Larger eye-catching numbers) = 166px
+     ============================================================ */
+  .right-stage {
+    width: 1060px;
+    height: 900px;
+    flex-shrink: 0;
+    background: var(--bg);
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Tier 1: Unified Dark Optical Container (1008 x 398) */
+  .video-group {
+    width: 1008px;
+    height: 398px;
+    flex-shrink: 0;
+    background: #0E0F0E;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Larger, bolder 3-column titles integrated at TOP of dark container */
+  .panel-title-bar {
+    height: 44px;
+    flex-shrink: 0;
+    background: var(--dark-bar);
+    border-bottom: 1px solid #262826;
+    display: grid;
+    grid-template-columns: 44.5% 29.5% 26%;
+    align-items: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #F4F3EE;
+    letter-spacing: 0.02em;
+  }
+  /* Tight 1008 x 300 video viewport matching 960x286 edge-to-edge (zero wasted black bands!) */
+  .video-frame {
+    width: 1008px;
+    height: 300px;
+    flex-shrink: 0;
+    background: #0E0F0E;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .video-frame video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #0E0F0E;
+  }
+  /* Centered Play Overlay over the middle 条纹中心 panel (x=570/960 = 59.4%) */
+  .video-play-overlay {
+    position: absolute;
+    left: 59.4%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(20, 21, 20, 0.72);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 140ms ease, transform 120ms ease;
+    pointer-events: none;
+  }
+  .video-frame:hover .video-play-overlay {
+    transform: translate(-50%, -50%) scale(1.06);
+    background: rgba(20, 21, 20, 0.86);
+  }
+  .video-play-overlay.is-hidden {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  .play-tri {
+    width: 0;
+    height: 0;
+    margin-left: 5px;
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent;
+    border-left: 20px solid #FFFFFF;
+  }
+
+  /* Integrated Bottom Control Bar INSIDE the dark video container (height: 54px) */
+  .video-ctrl-bar {
+    height: 54px;
+    flex-shrink: 0;
+    background: var(--dark-bar);
+    border-top: 1px solid #262826;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .video-ctrl-bar button {
+    height: 34px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #F4F3EE;
+    background: var(--dark-btn);
+    border: 1px solid var(--dark-line);
+    padding: 0 11px;
+  }
+  .video-ctrl-bar button:hover:not(:disabled) {
+    background: #303330;
+    border-color: #555955;
+  }
+  .video-ctrl-bar button.btn-play-light {
+    background: #F4F3EE;
+    border-color: #F4F3EE;
+    color: #141514;
+    font-weight: 600;
+    min-width: 82px;
+  }
+  .video-ctrl-bar button.btn-play-light:hover:not(:disabled) {
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+  }
+  .video-ctrl-bar button.btn-capsule {
+    height: 34px;
+    border-radius: 999px;
+    padding: 0 12px;
+  }
+  /* STRICTLY EQUAL WIDTH 0.5x and 1x buttons */
+  .speed-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 112px;
+    height: 34px;
+    border: 1px solid var(--dark-line);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--dark-btn);
+    flex-shrink: 0;
+  }
+  .speed-switch button {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-right: 1px solid var(--dark-line);
+    border-radius: 0;
+    background: transparent;
+    color: #D2D0C8;
+    padding: 0;
+    font-family: var(--num);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .speed-switch button:last-child { border-right: none; }
+  .speed-switch button.is-selected {
+    background: #F4F3EE;
+    color: #141514;
+  }
+  .time-readout {
+    margin-left: 6px;
+    font-size: 13.5px;
+    color: rgba(244, 243, 238, 0.85);
+    white-space: nowrap;
+  }
+  .playhead-mini {
+    font-size: 13px;
+    font-weight: 600;
+    color: #F4F3EE;
+    padding: 3px 9px;
+    border-radius: 5px;
+    background: #232523;
+    border: 1px solid #3A3D3A;
+    white-space: nowrap;
+  }
+  .playhead-mini.is-warn { color: #FCD34D; border-color: #854D0E; }
+  .playhead-mini.is-pause { color: #FCA5A5; border-color: #991B1B; }
+  .range-group {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .range-group button {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 6px;
+  }
+
+  /* Tier 2: Tall Dedicated Waveform Card (1008 x 264) */
+  .timeline-card {
+    width: 1008px;
+    height: 264px;
+    flex-shrink: 0;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .canvas-box {
+    width: 976px;
+    height: 204px;
+    position: relative;
+  }
+  #curveCanvas {
+    width: 976px;
+    height: 204px;
+    display: block;
+    cursor: pointer;
+  }
+  #curveTip {
+    position: absolute;
+    top: 4px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+    display: none;
+    z-index: 6;
+  }
+  .legend-row {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .legend-items { display: flex; align-items: center; gap: 18px; }
+  .leg { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-dot-line { width: 14px; height: 3px; border-radius: 2px; background: var(--green); }
+  .leg-dot-pause { width: 11px; height: 11px; border-radius: 3px; background: rgba(194, 59, 34, 0.18); border: 1px solid rgba(194, 59, 34, 0.45); }
+  .leg-dot-range { width: 11px; height: 11px; border-radius: 3px; background: rgba(21, 128, 61, 0.14); border: 1px solid rgba(21, 128, 61, 0.45); }
+
+  /* Tier 3: 2 x 3 Example Grid (1008 x 166) with BIG eye-catching numbers */
+  .examples-grid {
+    width: 1008px;
+    height: 166px;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .ex-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    height: 100%;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .ex-card:hover {
+    border-color: #9A968C;
+    background: #FFFFFF;
+  }
+  .ex-card.is-active {
+    border: 2px solid var(--ink);
+    background: #FFFFFF;
+    padding: 12px 17px;
+  }
+  .ex-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ex-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ex-desc {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ex-right {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+  .ex-val {
+    font-family: var(--num);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .ex-val.is-pos { color: var(--green); }
+  .ex-val.is-pause {
+    font-family: var(--font);
+    font-size: 16px;
+    color: var(--red);
+  }
+  .ex-unit {
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  .ex-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .ex-dot.ok { background: var(--green); }
+  .ex-dot.warn { background: var(--amber); }
+  .ex-dot.pause { background: var(--red); }
+
+  /* Modals */
+  .modal-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(28, 27, 25, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+  }
+  .modal-mask.is-open { display: flex; }
+  .modal-box {
+    width: 560px;
+    background: var(--card);
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    padding: 26px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h2 { margin: 0; font-size: 19px; font-weight: 600; }
+  .step-list { display: flex; flex-direction: column; gap: 12px; }
+  .step-item {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    background: var(--soft);
+    border: 1px solid #ECEAE3;
+    border-radius: 8px;
+    padding: 13px 15px;
+  }
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-body strong { display: block; font-size: 14.5px; margin-bottom: 3px; }
+  .step-body span { font-size: 13.5px; color: var(--ink-2); line-height: 1.48; }
+  .acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .acc-tile {
+    background: var(--soft);
+    border: 1px solid #ECEAE3;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .acc-tile .lbl { font-size: 13.5px; color: var(--muted); margin-bottom: 6px; }
+  .acc-tile .num { font-family: var(--num); font-size: 26px; font-weight: 600; color: var(--ink); }
+  .kbd {
+    display: inline-block;
+    padding: 1px 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--soft);
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- LEFT COLUMN (540 x 900) -->
+  <aside class="left-panel">
+    <h1 class="panel-title">迈克尔逊干涉计数</h1>
+
+    <!-- [导入视频] + [有效画面 100%] -->
+    <div class="import-valid-row">
+      <button type="button" id="btnOpenImport" class="btn-green" style="height:44px;padding:0 24px;font-size:15px;border-radius:8px;">导入视频</button>
+      <div id="validPill" class="valid-pill">有效画面 100%</div>
+    </div>
+
+    <!-- Unified Calculation Card: Mode Tabs + Input Params + Clear Separation + Results -->
+    <div class="calc-card">
+      <div class="calc-tabs" role="tablist" aria-label="实验计算模式">
+        <button type="button" data-calc="displacement" class="is-selected">已知波长算位移</button>
+        <button type="button" data-calc="wavelength">已知位移测波长</button>
+      </div>
+
+      <!-- Input Parameters Block (top) -->
+      <div class="param-section" id="blockWl">
+        <div class="param-bar">
+          <span class="param-bar-label">激光波长</span>
+          <div class="param-bar-input">
+            <input id="wlInput" type="number" min="350" max="1600" step="0.1" value="532.0" aria-label="激光波长" />
+            <span class="param-bar-unit">nm</span>
+          </div>
+        </div>
+        <div class="capsule-row-3">
+          <button type="button" class="btn-capsule is-selected" data-wl="532">532 nm 绿光</button>
+          <button type="button" class="btn-capsule" data-wl="632.8">632.8 nm 红光</button>
+          <button type="button" class="btn-capsule" data-wl="650">650 nm 红光</button>
+        </div>
+      </div>
+
+      <div class="param-section" id="blockDisp" style="display:none;">
+        <div class="param-bar">
+          <span class="param-bar-label">动镜实测位移</span>
+          <div class="param-bar-input">
+            <input id="dispInput" type="number" min="0" step="0.01" value="5.92" aria-label="动镜实测位移" />
+            <span class="param-bar-unit">μm</span>
+          </div>
+        </div>
+        <div class="capsule-row-2">
+          <button type="button" class="btn-capsule" id="btnTry532">按 532 nm 理论值试算</button>
+          <button type="button" class="btn-capsule" id="btnClearDisp">清空数值</button>
+        </div>
+      </div>
+
+      <!-- Clearly Separated Output Results Table -->
+      <div class="results-divider">
+        <div class="kv-table">
+          <div class="kv-row">
+            <span class="kv-label">净移动环数</span>
+            <div class="kv-val-wrap">
+              <span id="valRings" class="kv-val is-green">+0.00</span><span id="unitRings" class="kv-unit">环</span>
+            </div>
+          </div>
+          <div class="kv-row">
+            <span class="kv-label" id="lblSecondary">动镜移动距离</span>
+            <div class="kv-val-wrap">
+              <span id="valSecondary" class="kv-val">+0.000</span><span id="unitSecondary" class="kv-unit">μm</span>
+            </div>
+          </div>
+        </div>
+        <div id="warnNote" class="warn-note">超出常见可见光波段，请确认实测位移与当前区间是否对应</div>
+      </div>
+    </div>
+
+    <!-- Bottom Export & Quiet Footer -->
+    <div class="panel-foot">
+      <button type="button" id="btnExport" class="export-btn">导出实验数据表格</button>
+      <div class="foot-links">
+        <div class="foot-left">
+          <button type="button" id="btnHelp" class="btn-link">使用帮助</button>
+          <button type="button" id="btnAccuracy" class="btn-link">准确度参考</button>
+        </div>
+        <span>正号向外冒出 · 负号向内陷入</span>
+      </div>
+    </div>
+
+    <!-- Slide-Over Import Drawer -->
+    <div id="importDrawer" class="drawer-panel" aria-label="导入视频">
+      <div class="drawer-head">
+        <h2 class="drawer-title">导入我的视频</h2>
+        <button type="button" id="btnCloseImport">返回</button>
+      </div>
+
+      <div id="onlineSection" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="drop-box" id="rawDropBox">
+          <div class="drop-title" id="rawDropTitle">拖入手机录制的 .mp4 视频，或点击选择</div>
+          <div class="drop-sub">建议保持圆环居中，录制 5–30 秒即可。</div>
+          <input id="fileRawUpload" type="file" accept="video/mp4,video/*" hidden />
+        </div>
+
+        <div class="form-item" id="existingVideoItem" style="display:none;">
+          <label for="selExisting">或直接选择已上传的视频</label>
+          <select id="selExisting"></select>
+        </div>
+
+        <div class="form-2col">
+          <div class="form-item">
+            <label for="selColor">激光颜色</label>
+            <select id="selColor">
+              <option value="auto">自动识别</option>
+              <option value="green">绿色激光</option>
+              <option value="red">红色 / 黄色激光</option>
+            </select>
+          </div>
+          <div class="form-item">
+            <label for="selSpeed">分析模式</label>
+            <select id="selSpeed">
+              <option value="d4_4">标准高精度</option>
+              <option value="none">快速模式</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-2col">
+          <div class="form-item">
+            <label for="inStartSec">从第几秒开始</label>
+            <div class="num-unit-field">
+              <input id="inStartSec" type="number" min="0" step="0.5" value="0" />
+              <span>秒</span>
+            </div>
+          </div>
+          <div class="form-item">
+            <label for="inDurSec">分析时长（0=全片）</label>
+            <div class="num-unit-field">
+              <input id="inDurSec" type="number" min="0" step="0.5" value="0" />
+              <span>秒</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btnStartAuto" class="btn-green" style="height:44px;font-size:15px;">开始自动计数</button>
+        <div id="autoProgress" class="progress-note">就绪后点击「开始自动计数」，完成后将自动展示在右侧画面中。</div>
+      </div>
+
+      <div id="offlineNote" class="progress-note" style="display:none;">
+        当前为本地打开模式。如需直接导入手机新视频自动计数，请双击运行项目目录中的 <strong>启动工作台.bat</strong> 后刷新页面。
+      </div>
+
+      <div class="offline-toggle">
+        <div style="font-size:13.5px;font-weight:600;color:var(--ink);">本地快速回看（可选）</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.4;">已有导出的分析视频和表格时，可在此配对打开查看。</div>
+        <div class="file-row">
+          <span class="file-name" id="lblPairVideo">尚未选择视频 (.mp4)</span>
+          <button type="button" id="btnPickPairVideo" style="height:30px;padding:0 10px;font-size:13px;">选择视频</button>
+          <input id="filePairVideo" type="file" accept="video/mp4,video/*" hidden />
+        </div>
+        <div class="file-row">
+          <span class="file-name" id="lblPairCsv">尚未选择表格 (.csv)</span>
+          <button type="button" id="btnPickPairCsv" style="height:30px;padding:0 10px;font-size:13px;">选择表格</button>
+          <input id="filePairCsv" type="file" accept=".csv,text/csv" hidden />
+        </div>
+        <button type="button" id="btnLoadPair" disabled>载入到画面查看</button>
+        <div id="pairMsg" style="font-size:13px;color:var(--muted);"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT COLUMN (1060 x 900) -->
+  <main class="right-stage">
+    <!-- Tier 1: Dark Optical Container = Top 3 Bold Titles + Tight Video + Integrated Controls -->
+    <div class="video-group">
+      <div class="panel-title-bar">
+        <span>原始拍摄画面</span>
+        <span>条纹中心</span>
+        <span>黑白增强对比</span>
+      </div>
+
+      <div class="video-frame" id="videoFrameClick">
+        <video id="optVideo" preload="auto" muted playsinline></video>
+        <div class="video-play-overlay" id="videoPlayOverlay" aria-hidden="true">
+          <span class="play-tri"></span>
+        </div>
+      </div>
+
+      <div class="video-ctrl-bar">
+        <button type="button" id="btnPlay" class="btn-play-light btn-capsule">▶ 播放</button>
+        <button type="button" id="btnPrevF" class="btn-capsule">上一帧</button>
+        <button type="button" id="btnNextF" class="btn-capsule">下一帧</button>
+        <div class="speed-switch" role="group" aria-label="播放速度">
+          <button type="button" data-speed="0.5">0.5×</button>
+          <button type="button" data-speed="1" class="is-selected">1×</button>
+        </div>
+
+        <span id="timeReadout" class="time-readout tabular">00.00 / 10.00 秒</span>
+        <span id="playheadMini" class="playhead-mini tabular">此刻 +0.00 环</span>
+
+        <div class="range-group" aria-label="测量区间控制">
+          <button type="button" id="btnSetStart">设为起点</button>
+          <button type="button" id="btnSetEnd">设为终点</button>
+          <button type="button" id="btnResetRange" disabled>全片</button>
+          <button type="button" id="btnJumpSkip" style="display:none;">跳至跳过</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tier 2: Tall Dedicated Waveform Card (1008 x 264) -->
+    <div class="timeline-card">
+      <div class="canvas-box">
+        <canvas id="curveCanvas" width="1952" height="408"></canvas>
+        <div id="curveTip"></div>
+      </div>
+      <div class="legend-row">
+        <div class="legend-items">
+          <span class="leg"><span class="leg-dot-line"></span>绿色曲线：累计环数</span>
+          <span class="leg"><span class="leg-dot-pause"></span>浅红：模糊/过曝已跳过</span>
+          <span class="leg" id="legRange" style="display:none;"><span class="leg-dot-range"></span>已选测量区间</span>
+        </div>
+        <span id="lblRange" class="tabular">0.0 – 10.0 秒</span>
+      </div>
+    </div>
+
+    <!-- Tier 3: 2 x 3 Example Grid (1008 x 166) with Large Prominent Numbers -->
+    <div class="examples-grid" id="examplesGrid"></div>
+  </main>
+
+  <!-- MODAL: 使用帮助 -->
+  <div id="helpModal" class="modal-mask">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>使用帮助</h2>
+        <button type="button" id="btnCloseHelp">关闭</button>
+      </div>
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <div class="step-body">
+            <strong>录制干涉环视频</strong>
+            <span>将手机尽量对准光屏固定拍摄，让圆环保持在画面中央，缓慢转动微调旋钮。</span>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <div class="step-body">
+            <strong>点击左侧「导入视频」自动计数</strong>
+            <span>选择激光颜色后开始计数。画面过曝、晃出或太模糊时会自动暂停，防止误数。</span>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <div class="step-body">
+            <strong>拖动曲线检查并选取稳定区间</strong>
+            <span>播放条右侧点「设为起点 / 设为终点」即可只统计中间稳定段，最后导出实验数据表格。</span>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:13.5px;color:var(--muted);line-height:1.8;">
+        <div style="margin-bottom:6px;"><strong>示例圆点含义：</strong>绿点＝全程清晰；橙点＝含少量跳过但可正常计数；红点＝大段模糊或过暗已暂停。</div>
+        <div><strong>快捷键：</strong><span class="kbd">空格</span> 播放/暂停 &nbsp;·&nbsp; <span class="kbd">,</span> / <span class="kbd">.</span> 上一帧/下一帧 &nbsp;·&nbsp; <span class="kbd">Esc</span> 关闭窗口</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 准确度参考 -->
+  <div id="accuracyModal" class="modal-mask">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>准确度参考</h2>
+        <button type="button" id="btnCloseAccuracy">关闭</button>
+      </div>
+      <div style="font-size:14px;color:var(--ink-2);line-height:1.55;">
+        以下数据来自 <strong>29 段真实手机拍摄实验视频</strong> 与两位实验同学独立人工盲标的对比结果：
+      </div>
+      <div class="acc-grid">
+        <div class="acc-tile">
+          <div class="lbl">与人工计数相关性</div>
+          <div class="num" style="color:var(--green);">0.995</div>
+        </div>
+        <div class="acc-tile">
+          <div class="lbl">移动方向识别准确率</div>
+          <div class="num" style="color:var(--green);">100%</div>
+        </div>
+        <div class="acc-tile">
+          <div class="lbl">与人工平均偏差</div>
+          <div class="num">1.48 环</div>
+        </div>
+        <div class="acc-tile">
+          <div class="lbl">静止来回微调漂移</div>
+          <div class="num">0.09 环</div>
+        </div>
+      </div>
+      <div style="font-size:13.5px;color:var(--muted);line-height:1.55;">
+        注：在快速连续吐环的片段中，人工按键计数有时会漏按少数几环，系统逐帧追踪会略高于人工计数。遇到严重模糊或过曝反光时，系统会自动暂停计数并提醒，不会凭空乱数。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const BUNDLE = window.MICHELSON_BUNDLE;
+  if (!BUNDLE || !BUNDLE.specimens || !BUNDLE.specimens.length) {
+    document.getElementById("stage").innerHTML =
+      "<div style='padding:40px;font-size:16px;'>未找到演示数据包，请确认 dist/web/data/telemetry_bundle.js 文件完整。</div>";
+    return;
+  }
+
+  /* Seamless fixed 16:9 viewport scaling */
+  function fitStage() {
+    const stage = document.getElementById("stage");
+    const s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    stage.style.transform = `scale(${s})`;
+  }
+  window.addEventListener("resize", fitStage);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", fitStage);
+  fitStage();
+
+  const FRIENDLY_MAP = {
+    d04e:  { slug: "clean",   name: "清晰绿光",   desc: "光线稳定，适合入门查看" },
+    "0ff7":{ slug: "ellipse", name: "反向倾斜",   desc: "椭圆形条纹向内陷入" },
+    sag33: { slug: "osc",     name: "来回微调",   desc: "正反往返，净变化接近零" },
+    c104:  { slug: "burst",   name: "局部过曝",   desc: "短时反光已自动跳过" },
+    saqvt: { slug: "stress",  name: "暗屏恢复",   desc: "经历过暗后自动恢复" },
+    ac1e:  { slug: "blur",    name: "模糊不可数", desc: "条纹不清，全程暂停防误算" },
+  };
+  const SLUG_TO_ID = {
+    clean: "d04e", ellipse: "0ff7", osc: "sag33", burst: "c104", stress: "saqvt", blur: "ac1e",
+  };
+  const DISPLAY_ORDER = ["d04e", "0ff7", "sag33", "c104", "saqvt", "ac1e"];
+  const BUILTIN_SAMPLES = DISPLAY_ORDER
+    .map((id) => BUNDLE.specimens.find((s) => s.id === id))
+    .filter(Boolean)
+    .map((sp) => {
+      const f = FRIENDLY_MAP[sp.id] || { slug: sp.id, name: sp.shortName, desc: "" };
+      return Object.assign({}, sp, {
+        slug: f.slug,
+        displayName: f.name,
+        displayDesc: f.desc,
+        videoPath: `./demos_clean/clean_${sp.id}.mp4`,
+        posterPath: `./posters_clean/${sp.id}.jpg`,
+      });
+    });
+  const CUSTOM_REPLACE_ORDER = ["d04e", "0ff7", "sag33", "c104", "ac1e"];
+
+  const RAW_FRIENDLY = {
+    "d04ef7b5a5f67f3f6fd4ae6ae608fab7.mp4": "示例视频 1 · 清晰绿光（暗室）",
+    "0ff75f84f7aae458e4bfe7b44bb48954.mp4": "示例视频 2 · 反向倾斜椭圆",
+    "c1040467e46ff4141cbf30a272d8db04.mp4": "示例视频 3 · 含短时局部过曝",
+    "ac1e0da9c451e7eb03e55c1cd46acfae.mp4": "示例视频 4 · 条纹严重模糊",
+    "iwEcAqNtcDQDAQQABQAGsNcYjQ96O2BtCveK6gAAqwAH0hdFPbIIAAmiaW0KAAvSAG_33A.mp4": "示例视频 5 · 来回微调往返",
+    "iwEeAqNtcDQDAQQABQAGsCRNkkqt0jGnCveK7q4RhQAH0hdFPbIIAAmiaW0KAAvSAQvttQ.mp4": "示例视频 6 · 曝光剧烈波动",
+  };
+
+  function fmtSigned(val, digits) {
+    const eps = Math.pow(10, -digits) * 0.5;
+    const v = Math.abs(val) < eps ? 0 : val;
+    return (v >= 0 ? "+" : "") + v.toFixed(digits);
+  }
+
+  const state = {
+    sampleIdx: 0,
+    frameIdx: 0,
+    speed: 1.0,
+    calcMode: "displacement",
+    wavelengthNm: 532.0,
+    measuredDispUm: 5.92,
+    rangeStart: null,
+    rangeEnd: null,
+    serverLive: false,
+    apiBase: window.location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8765",
+    rawVideos: (BUNDLE.rawVideos || []).slice(),
+    pairVideo: null,
+    pairCsv: null,
+    customUrl: null,
+    customSample: null,
+    scrubbing: false,
+    jobId: null,
+    pollTimer: null,
+  };
+
+  function getVisibleSamples() {
+    if (!state.customSample) return BUILTIN_SAMPLES;
+    const kept = CUSTOM_REPLACE_ORDER
+      .map((id) => BUILTIN_SAMPLES.find((s) => s.id === id))
+      .filter(Boolean);
+    return [state.customSample].concat(kept).slice(0, 6);
+  }
+  function cur() {
+    const list = getVisibleSamples();
+    return list[Math.max(0, Math.min(list.length - 1, state.sampleIdx))];
+  }
+  function getRange() {
+    const sp = cur();
+    const s = state.rangeStart !== null ? state.rangeStart : 0;
+    const e = state.rangeEnd !== null ? state.rangeEnd : sp.nFrames - 1;
+    return [Math.min(s, e), Math.max(s, e)];
+  }
+  function isCustomRange() { return state.rangeStart !== null || state.rangeEnd !== null; }
+
+  const videoEl = document.getElementById("optVideo");
+  const playOverlay = document.getElementById("videoPlayOverlay");
+  const canvas = document.getElementById("curveCanvas");
+  const ctx = canvas.getContext("2d");
+  const tip = document.getElementById("curveTip");
+
+  function syncExistingSelect() {
+    const selEx = document.getElementById("selExisting");
+    if (!selEx || !getVisibleSamples().length) return;
+    const sp = cur();
+    const match = Array.from(selEx.options).find((o) => o.value.toLowerCase().includes(sp.id.toLowerCase()));
+    if (match) selEx.value = match.value;
+  }
+  function fillRawSelect() {
+    const wrap = document.getElementById("existingVideoItem");
+    const sel = document.getElementById("selExisting");
+    if (wrap) wrap.style.display = state.rawVideos.length ? "flex" : "none";
+    sel.innerHTML = state.rawVideos.map((f) => {
+      const label = RAW_FRIENDLY[f] || f;
+      return `<option value="${f}">${label}</option>`;
+    }).join("");
+    syncExistingSelect();
+  }
+  fillRawSelect();
+
+  function renderExamples() {
+    const grid = document.getElementById("examplesGrid");
+    grid.innerHTML = "";
+    getVisibleSamples().forEach((sp, idx) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "ex-card" + (idx === state.sampleIdx ? " is-active" : "");
+      let dotCls = "ok";
+      let valHtml = `<span class="ex-val ${sp.netRings >= 0 ? "is-pos" : ""}">${fmtSigned(sp.netRings, 1)}</span><span class="ex-unit">环</span>`;
+      const skipRatio = sp.frozenCount / Math.max(1, sp.nFrames);
+      if (sp.frozenCount === sp.nFrames) {
+        dotCls = "pause";
+        valHtml = `<span class="ex-val is-pause">全程暂停</span>`;
+      } else if (skipRatio >= 0.3) {
+        dotCls = "pause";
+      } else if (sp.frozenCount > 0 || sp.lowSnrCount > 0) {
+        dotCls = "warn";
+      }
+      card.innerHTML = `
+        <div class="ex-left">
+          <span class="ex-name">${sp.displayName}</span>
+          <span class="ex-desc">${sp.displayDesc}</span>
+        </div>
+        <div class="ex-right">
+          <span>${valHtml}</span>
+          <span class="ex-dot ${dotCls}"></span>
+        </div>
+      `;
+      card.addEventListener("click", () => selectSample(idx, 0));
+      grid.appendChild(card);
+    });
+  }
+
+  function updatePlayIcons() {
+    const paused = videoEl.paused;
+    document.getElementById("btnPlay").textContent = paused ? "▶ 播放" : "❚❚ 暂停";
+    playOverlay.classList.toggle("is-hidden", !paused);
+  }
+
+  function selectSample(idx, frameIdx) {
+    const list = getVisibleSamples();
+    state.sampleIdx = Math.max(0, Math.min(list.length - 1, idx));
+    state.rangeStart = null;
+    state.rangeEnd = null;
+    const sp = cur();
+    state.frameIdx = Math.max(0, Math.min(sp.nFrames - 1, frameIdx || 0));
+
+    const absRings = Math.abs(sp.netRings);
+    if (absRings >= 0.5) {
+      state.measuredDispUm = parseFloat((absRings * 532.0 / 2000.0).toFixed(2));
+      document.getElementById("dispInput").value = state.measuredDispUm;
+    }
+
+    videoEl.pause();
+    updatePlayIcons();
+    if (sp.posterPath) videoEl.setAttribute("poster", sp.posterPath);
+    else videoEl.removeAttribute("poster");
+    videoEl.src = sp.videoPath;
+    videoEl.playbackRate = state.speed;
+    videoEl.load();
+
+    const jumpBtn = document.getElementById("btnJumpSkip");
+    jumpBtn.style.display = (sp.frozenCount > 0 && sp.frozenCount < sp.nFrames) ? "inline-flex" : "none";
+
+    syncExistingSelect();
+    renderExamples();
+    renderUI();
+    drawCurve();
+  }
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const sp = cur();
+    if (state.frameIdx > 0 && isFinite(videoEl.duration)) {
+      const tSec = Math.min(videoEl.duration, state.frameIdx / Math.max(1, sp.fps));
+      if (Math.abs(videoEl.currentTime - tSec) > 0.04) videoEl.currentTime = tSec;
+    }
+    videoEl.playbackRate = state.speed;
+  });
+
+  function seekTo(idx, syncVideo = true) {
+    const sp = cur();
+    state.frameIdx = Math.max(0, Math.min(sp.nFrames - 1, Math.round(idx)));
+    if (syncVideo && isFinite(videoEl.duration) && videoEl.readyState >= 1) {
+      videoEl.currentTime = Math.min(videoEl.duration, state.frameIdx / Math.max(1, sp.fps));
+    }
+    renderUI();
+    drawCurve();
+  }
+
+  function renderUI() {
+    const sp = cur();
+    const i = state.frameIdx;
+    const st = sp.state[i];
+    const isPaused = st === "WASHOUT" || st === "LOST";
+
+    const curSec = Math.max(0, sp.t[i] - sp.t[0]);
+    const totalSec = Math.max(0.01, sp.t[sp.nFrames - 1] - sp.t[0]);
+    document.getElementById("timeReadout").textContent =
+      `${curSec.toFixed(2).padStart(5, "0")} / ${totalSec.toFixed(2).padStart(5, "0")} 秒`;
+
+    const mini = document.getElementById("playheadMini");
+    if (sp.frozenCount === sp.nFrames) {
+      mini.textContent = "此刻已暂停";
+      mini.className = "playhead-mini tabular is-pause";
+    } else if (isPaused) {
+      mini.textContent = `此刻冻结 ${fmtSigned(sp.cum[i], 2)} 环`;
+      mini.className = "playhead-mini tabular is-warn";
+    } else {
+      mini.textContent = `此刻 ${fmtSigned(sp.cum[i], 2)} 环`;
+      mini.className = "playhead-mini tabular";
+    }
+
+    // Interval totals
+    const [r0, r1] = getRange();
+    const netRings = sp.cum[r1] - sp.cum[r0];
+    const rngFrames = r1 - r0 + 1;
+    let okFrames = 0;
+    for (let k = r0; k <= r1; k++) {
+      if (sp.state[k] === "VALID" || sp.state[k] === "LOW-SNR") okFrames++;
+    }
+    const validPct = Math.round((okFrames / Math.max(1, rngFrames)) * 100);
+    const noValid = okFrames === 0;
+
+    // Compact rounded box: ONLY "有效画面 XX%"
+    const vp = document.getElementById("validPill");
+    vp.textContent = `有效画面 ${validPct}%`;
+    vp.className = "valid-pill" + (validPct === 0 ? " is-paused" : (validPct < 90 ? " is-weak" : ""));
+
+    const valRingsEl = document.getElementById("valRings");
+    const unitRingsEl = document.getElementById("unitRings");
+    if (noValid) {
+      valRingsEl.textContent = "—";
+      valRingsEl.className = "kv-val is-red";
+      unitRingsEl.style.display = "none";
+    } else {
+      valRingsEl.textContent = fmtSigned(netRings, 2);
+      valRingsEl.className = "kv-val " + (netRings >= 0 ? "is-green" : "");
+      unitRingsEl.style.display = "inline";
+    }
+
+    const lblSec = document.getElementById("lblSecondary");
+    const valSec = document.getElementById("valSecondary");
+    const unitSec = document.getElementById("unitSecondary");
+    const warnNote = document.getElementById("warnNote");
+    if (state.calcMode === "displacement") {
+      lblSec.textContent = "动镜移动距离";
+      warnNote.classList.remove("is-show");
+      if (noValid) {
+        valSec.textContent = "—";
+        valSec.className = "kv-val is-red";
+        unitSec.style.display = "none";
+      } else {
+        const dispUm = netRings * (state.wavelengthNm / 2000.0);
+        valSec.textContent = fmtSigned(dispUm, 3);
+        valSec.className = "kv-val";
+        unitSec.textContent = "μm";
+        unitSec.style.display = "inline";
+      }
+    } else {
+      lblSec.textContent = "测得激光波长";
+      if (noValid || Math.abs(netRings) < 0.2) {
+        valSec.textContent = "暂无法反算";
+        valSec.className = "kv-val is-msg";
+        unitSec.style.display = "none";
+        warnNote.classList.remove("is-show");
+      } else {
+        const wlEst = (2000.0 * Math.abs(state.measuredDispUm)) / Math.abs(netRings);
+        const normalBand = wlEst >= 380 && wlEst <= 780;
+        valSec.textContent = wlEst.toFixed(1);
+        valSec.className = "kv-val " + (normalBand ? "is-green" : "is-amber");
+        unitSec.textContent = "nm";
+        unitSec.style.display = "inline";
+        warnNote.classList.toggle("is-show", !normalBand);
+      }
+    }
+
+    const t0 = Math.max(0, sp.t[r0] - sp.t[0]).toFixed(1);
+    const t1 = Math.max(0, sp.t[r1] - sp.t[0]).toFixed(1);
+    document.getElementById("lblRange").textContent = `${t0} – ${t1} 秒`;
+    document.getElementById("btnResetRange").disabled = !isCustomRange();
+    document.getElementById("legRange").style.display = isCustomRange() ? "inline-flex" : "none";
+  }
+
+  function drawCurve() {
+    const sp = cur();
+    const W = 976;
+    const H = 204;
+    const padL = 48;
+    const padR = 26;
+    const padT = 12;
+    const padB = 26;
+    const pw = W - padL - padR;
+    const ph = H - padT - padB;
+    const n = sp.nFrames;
+
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, W, H);
+
+    const xOf = (i) => padL + (n <= 1 ? 0 : (i / (n - 1)) * pw);
+
+    if (isCustomRange()) {
+      const [r0, r1] = getRange();
+      ctx.fillStyle = "rgba(21, 128, 61, 0.11)";
+      ctx.fillRect(xOf(r0), padT, Math.max(2, xOf(r1) - xOf(r0)), ph);
+      ctx.strokeStyle = "rgba(21, 128, 61, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xOf(r0), padT); ctx.lineTo(xOf(r0), padT + ph);
+      ctx.moveTo(xOf(r1), padT); ctx.lineTo(xOf(r1), padT + ph);
+      ctx.stroke();
+    }
+
+    const step = Math.max(1.2, pw / Math.max(1, n));
+    for (let i = 0; i < n; i++) {
+      const s = sp.state[i];
+      if (s === "WASHOUT" || s === "LOST") {
+        ctx.fillStyle = "rgba(194, 59, 34, 0.17)";
+        ctx.fillRect(xOf(i) - step * 0.5, padT, step + 0.5, ph);
+      } else if (s === "LOW-SNR") {
+        ctx.fillStyle = "rgba(224, 138, 0, 0.14)";
+        ctx.fillRect(xOf(i) - step * 0.5, padT, step + 0.5, ph);
+      }
+    }
+
+    let minC = 0, maxC = 0;
+    for (let i = 0; i < n; i++) {
+      if (sp.cum[i] < minC) minC = sp.cum[i];
+      if (sp.cum[i] > maxC) maxC = sp.cum[i];
+    }
+    if (maxC - minC < 1.0) { minC = -1; maxC = 1; }
+    else {
+      minC = Math.floor(minC);
+      maxC = Math.ceil(maxC);
+      if (maxC - minC < 2) { minC -= 1; maxC += 1; }
+    }
+    const yOf = (v) => padT + ph - ((v - minC) / (maxC - minC)) * ph;
+
+    // Subtle horizontal grid lines for the tall waveform
+    ctx.strokeStyle = "#F0EEE7";
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const gy = padT + (g / 4) * ph;
+      ctx.beginPath();
+      ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy);
+      ctx.stroke();
+    }
+
+    const y0 = yOf(0);
+    if (y0 >= padT && y0 <= padT + ph) {
+      ctx.strokeStyle = "#CBC6BA";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = "round";
+    for (let i = 1; i < n; i++) {
+      const s = sp.state[i];
+      ctx.strokeStyle = (s === "WASHOUT" || s === "LOST")
+        ? "#C23B22"
+        : (s === "LOW-SNR" ? "#E08A00" : "#15803D");
+      ctx.beginPath();
+      ctx.moveTo(xOf(i - 1), yOf(sp.cum[i - 1]));
+      ctx.lineTo(xOf(i), yOf(sp.cum[i]));
+      ctx.stroke();
+    }
+
+    // Crisp Y ticks
+    ctx.fillStyle = "#6B6963";
+    ctx.font = "12px Microsoft YaHei UI, sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText(String(maxC), padL - 8, padT - 2);
+    ctx.textBaseline = "middle";
+    const midV = Math.round((maxC + minC) / 2);
+    if (midV !== maxC && midV !== minC) {
+      ctx.fillText(String(midV), padL - 8, yOf(midV));
+    }
+    ctx.textBaseline = "bottom";
+    ctx.fillText(String(minC), padL - 8, padT + ph + 1);
+
+    // X time ticks
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const dur = Math.max(0.01, sp.t[n - 1] - sp.t[0]);
+    for (let k = 0; k <= 5; k++) {
+      ctx.fillText(`${((k / 5) * dur).toFixed(1)}s`, padL + (k / 5) * pw, padT + ph + 8);
+    }
+
+    // Playhead
+    const px = xOf(state.frameIdx);
+    ctx.strokeStyle = "#1C1B19";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, padT - 4);
+    ctx.lineTo(px, padT + ph + 2);
+    ctx.stroke();
+    ctx.fillStyle = "#1C1B19";
+    ctx.beginPath();
+    ctx.arc(px, yOf(sp.cum[state.frameIdx]), 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function pointerToFrame(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const fx = (clientX - rect.left) / rect.width;
+    const pL = 48 / 976;
+    const pR = 26 / 976;
+    const norm = Math.max(0, Math.min(1, (fx - pL) / (1 - pL - pR)));
+    return Math.round(norm * (cur().nFrames - 1));
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    state.scrubbing = true;
+    canvas.setPointerCapture(e.pointerId);
+    videoEl.pause();
+    updatePlayIcons();
+    seekTo(pointerToFrame(e.clientX), true);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const sp = cur();
+    const idx = pointerToFrame(e.clientX);
+    const rect = canvas.getBoundingClientRect();
+    const rel = ((e.clientX - rect.left) / rect.width) * 976;
+    const sec = Math.max(0, sp.t[idx] - sp.t[0]).toFixed(2);
+    const st = sp.state[idx];
+    const stLabel = (st === "WASHOUT" || st === "LOST") ? "已暂停" : (st === "LOW-SNR" ? "偏弱" : "清晰");
+    tip.style.display = "block";
+    tip.style.left = `${Math.min(730, Math.max(48, rel + 12))}px`;
+    tip.textContent = `${sec} 秒 · 累计 ${fmtSigned(sp.cum[idx], 2)} 环 · ${stLabel}`;
+    if (state.scrubbing) seekTo(idx, true);
+  });
+  canvas.addEventListener("pointerup", () => { state.scrubbing = false; });
+  canvas.addEventListener("pointerleave", () => { state.scrubbing = false; tip.style.display = "none"; });
+
+  function togglePlay() {
+    if (videoEl.paused) { videoEl.playbackRate = state.speed; videoEl.play().catch(() => {}); }
+    else videoEl.pause();
+    updatePlayIcons();
+  }
+  document.getElementById("btnPlay").addEventListener("click", togglePlay);
+  document.getElementById("videoFrameClick").addEventListener("click", togglePlay);
+  videoEl.addEventListener("play", updatePlayIcons);
+  videoEl.addEventListener("pause", updatePlayIcons);
+  videoEl.addEventListener("ended", updatePlayIcons);
+
+  document.getElementById("btnPrevF").addEventListener("click", () => {
+    videoEl.pause(); updatePlayIcons(); seekTo(state.frameIdx - 1, true);
+  });
+  document.getElementById("btnNextF").addEventListener("click", () => {
+    videoEl.pause(); updatePlayIcons(); seekTo(state.frameIdx + 1, true);
+  });
+  document.querySelectorAll(".speed-switch button").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.speed = parseFloat(b.dataset.speed);
+      videoEl.playbackRate = state.speed;
+      document.querySelectorAll(".speed-switch button").forEach((x) => x.classList.toggle("is-selected", x === b));
+    });
+  });
+  document.getElementById("btnJumpSkip").addEventListener("click", () => {
+    const sp = cur();
+    if (!sp.freezeRanges.length) return;
+    videoEl.pause(); updatePlayIcons();
+    const next = sp.freezeRanges.find((r) => r[0] > state.frameIdx) || sp.freezeRanges[0];
+    seekTo(next[0], true);
+  });
+
+  videoEl.addEventListener("timeupdate", () => {
+    if (videoEl.paused || state.scrubbing) return;
+    const sp = cur();
+    const idx = Math.max(0, Math.min(sp.nFrames - 1, Math.round(videoEl.currentTime * sp.fps)));
+    if (idx !== state.frameIdx) { state.frameIdx = idx; renderUI(); drawCurve(); }
+  });
+
+  function setCalcMode(mode) {
+    state.calcMode = mode;
+    document.querySelectorAll(".calc-tabs button").forEach((b) => {
+      b.classList.toggle("is-selected", b.dataset.calc === mode);
+    });
+    document.getElementById("blockWl").style.display = mode === "displacement" ? "flex" : "none";
+    document.getElementById("blockDisp").style.display = mode === "wavelength" ? "flex" : "none";
+    renderUI();
+  }
+  document.querySelectorAll(".calc-tabs button").forEach((b) => b.addEventListener("click", () => setCalcMode(b.dataset.calc)));
+
+  function setWavelength(nm) {
+    const val = Math.max(350, Math.min(1600, parseFloat(nm) || 532));
+    state.wavelengthNm = val;
+    document.getElementById("wlInput").value = val.toFixed(1);
+    document.querySelectorAll("[data-wl]").forEach((b) => {
+      b.classList.toggle("is-selected", Math.abs(parseFloat(b.dataset.wl) - val) < 0.05);
+    });
+    renderUI();
+  }
+  document.querySelectorAll("[data-wl]").forEach((b) => b.addEventListener("click", () => setWavelength(b.dataset.wl)));
+  document.getElementById("wlInput").addEventListener("change", (e) => setWavelength(e.target.value));
+  document.getElementById("dispInput").addEventListener("input", (e) => {
+    state.measuredDispUm = Math.max(0, parseFloat(e.target.value) || 0);
+    renderUI();
+  });
+  document.getElementById("btnTry532").addEventListener("click", () => {
+    const sp = cur();
+    const [r0, r1] = getRange();
+    const net = sp.cum[r1] - sp.cum[r0];
+    if (Math.abs(net) >= 0.2) {
+      state.measuredDispUm = parseFloat((Math.abs(net) * 532.0 / 2000.0).toFixed(3));
+      document.getElementById("dispInput").value = state.measuredDispUm;
+      renderUI();
+    }
+  });
+  document.getElementById("btnClearDisp").addEventListener("click", () => {
+    state.measuredDispUm = 0;
+    document.getElementById("dispInput").value = "";
+    renderUI();
+  });
+
+  document.getElementById("btnSetStart").addEventListener("click", () => { state.rangeStart = state.frameIdx; renderUI(); drawCurve(); });
+  document.getElementById("btnSetEnd").addEventListener("click", () => { state.rangeEnd = state.frameIdx; renderUI(); drawCurve(); });
+  document.getElementById("btnResetRange").addEventListener("click", () => { state.rangeStart = null; state.rangeEnd = null; renderUI(); drawCurve(); });
+
+  document.getElementById("btnExport").addEventListener("click", () => {
+    const sp = cur();
+    const [r0, r1] = getRange();
+    const base = isCustomRange() ? sp.cum[r0] : 0;
+    const lines = ["时间(秒),累计净环数(环),动镜位移(微米),画面状态"];
+    for (let i = r0; i <= r1; i++) {
+      const sec = Math.max(0, sp.t[i] - sp.t[r0]).toFixed(3);
+      const net = (sp.cum[i] - base).toFixed(4);
+      const um = ((sp.cum[i] - base) * state.wavelengthNm / 2000.0).toFixed(4);
+      const st = (sp.state[i] === "WASHOUT" || sp.state[i] === "LOST") ? "已暂停(模糊/过曝)" : (sp.state[i] === "LOW-SNR" ? "条纹偏弱" : "清晰有效");
+      lines.push(`${sec},${net},${um},${st}`);
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `迈克尔逊实验数据_${sp.displayName}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  const importDrawer = document.getElementById("importDrawer");
+  const helpModal = document.getElementById("helpModal");
+  const accuracyModal = document.getElementById("accuracyModal");
+
+  document.getElementById("btnOpenImport").addEventListener("click", () => { syncExistingSelect(); importDrawer.classList.add("is-open"); });
+  document.getElementById("btnCloseImport").addEventListener("click", () => importDrawer.classList.remove("is-open"));
+  document.getElementById("btnHelp").addEventListener("click", () => helpModal.classList.add("is-open"));
+  document.getElementById("btnCloseHelp").addEventListener("click", () => helpModal.classList.remove("is-open"));
+  document.getElementById("btnAccuracy").addEventListener("click", () => accuracyModal.classList.add("is-open"));
+  document.getElementById("btnCloseAccuracy").addEventListener("click", () => accuracyModal.classList.remove("is-open"));
+  [helpModal, accuracyModal].forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("is-open"); }));
+
+  function parseCsv(text, videoUrl, label) {
+    const rows = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    if (rows.length < 3) throw new Error("表格内容不足");
+    const hdr = rows[0].split(",").map((s) => s.trim());
+    const findCol = (names) => {
+      for (const nm of names) {
+        const i = hdr.indexOf(nm);
+        if (i >= 0) return i;
+      }
+      return -1;
+    };
+    const fCol = findCol(["frame"]);
+    const tCol = findCol(["time_sec", "时间(秒)"]);
+    const cumCol = findCol(["cum_rings", "累计净环数(环)"]);
+    const stCol = findCol(["state", "画面状态"]);
+    const rsnCol = findCol(["reason"]);
+    if (tCol < 0 || cumCol < 0) {
+      throw new Error("无法识别表格列名，请选择本工具导出的 .csv 文件");
+    }
+    const frames = [], t = [], cum = [], st = [], rsn = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (!rows[i].trim()) continue;
+      const c = rows[i].split(",");
+      frames.push(fCol >= 0 ? (parseInt(c[fCol], 10) || i) : i);
+      t.push(parseFloat(c[tCol]) || 0);
+      cum.push(parseFloat(c[cumCol]) || 0);
+      const rawSt = stCol >= 0 ? (c[stCol] || "").trim() : "VALID";
+      if (rawSt === "WASHOUT" || rawSt === "LOST" || rawSt.includes("暂停")) st.push("WASHOUT");
+      else if (rawSt === "LOW-SNR" || rawSt.includes("偏弱")) st.push("LOW-SNR");
+      else st.push("VALID");
+      rsn.push(rsnCol >= 0 ? ((c[rsnCol] || "OK").trim()) : "OK");
+    }
+    const n = frames.length;
+    if (n < 2) throw new Error("表格有效数据行不足");
+    const dur = Math.max(0.1, t[n - 1] - t[0]);
+    const frozenCount = st.filter((x) => x === "WASHOUT" || x === "LOST").length;
+    const lowSnrCount = st.filter((x) => x === "LOW-SNR").length;
+    const freezeRanges = [];
+    let k = 0;
+    while (k < n) {
+      if (st[k] === "WASHOUT" || st[k] === "LOST") {
+        let j = k;
+        while (j < n && (st[j] === "WASHOUT" || st[j] === "LOST")) j++;
+        freezeRanges.push([k, j - 1, rsn[k]]);
+        k = j;
+      } else k++;
+    }
+    return {
+      id: "custom", slug: "custom", displayName: label.slice(0, 6), displayDesc: "我的视频",
+      videoPath: videoUrl, posterPath: "", fps: Math.max(1, n - 1) / dur, nFrames: n,
+      frozenCount, lowSnrCount, validCount: n - frozenCount - lowSnrCount,
+      netRings: cum[n - 1] || 0, freezeRanges, frames, t, cum, state: st, reason: rsn,
+    };
+  }
+  function updatePairReady() { document.getElementById("btnLoadPair").disabled = !(state.pairVideo && state.pairCsv); }
+  document.getElementById("btnPickPairVideo").addEventListener("click", () => document.getElementById("filePairVideo").click());
+  document.getElementById("btnPickPairCsv").addEventListener("click", () => document.getElementById("filePairCsv").click());
+  document.getElementById("filePairVideo").addEventListener("change", (e) => {
+    state.pairVideo = e.target.files[0] || null;
+    document.getElementById("lblPairVideo").textContent = state.pairVideo ? state.pairVideo.name : "尚未选择视频 (.mp4)";
+    updatePairReady();
+  });
+  document.getElementById("filePairCsv").addEventListener("change", (e) => {
+    state.pairCsv = e.target.files[0] || null;
+    document.getElementById("lblPairCsv").textContent = state.pairCsv ? state.pairCsv.name : "尚未选择表格 (.csv)";
+    updatePairReady();
+  });
+  document.getElementById("btnLoadPair").addEventListener("click", async () => {
+    try {
+      const txt = await state.pairCsv.text();
+      if (state.customUrl) URL.revokeObjectURL(state.customUrl);
+      state.customUrl = URL.createObjectURL(state.pairVideo);
+      const sp = parseCsv(txt, state.customUrl, state.pairVideo.name.replace(/\.[^.]+$/, ""));
+      state.customSample = sp;
+      importDrawer.classList.remove("is-open");
+      selectSample(0, 0);
+    } catch (err) {
+      document.getElementById("pairMsg").textContent = "打开失败：" + err.message;
+    }
+  });
+
+  async function probeServer() {
+    if (window.location.protocol === "file:") {
+      document.getElementById("onlineSection").style.display = "none";
+      document.getElementById("offlineNote").style.display = "block";
+      return;
+    }
+    try {
+      const r = await fetch(`${state.apiBase}/api/health`, { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d.ok) return;
+      state.serverLive = true;
+      if (Array.isArray(d.raw_videos) && d.raw_videos.length) {
+        state.rawVideos = d.raw_videos;
+        fillRawSelect();
+      }
+    } catch (_) {
+      document.getElementById("onlineSection").style.display = "none";
+      document.getElementById("offlineNote").style.display = "block";
+    }
+  }
+
+  const rawDrop = document.getElementById("rawDropBox");
+  const rawFile = document.getElementById("fileRawUpload");
+  rawDrop.addEventListener("click", () => rawFile.click());
+  rawDrop.addEventListener("dragover", (e) => { e.preventDefault(); rawDrop.classList.add("is-drag"); });
+  rawDrop.addEventListener("dragleave", () => rawDrop.classList.remove("is-drag"));
+  rawDrop.addEventListener("drop", (e) => {
+    e.preventDefault(); rawDrop.classList.remove("is-drag");
+    if (e.dataTransfer.files[0]) uploadRaw(e.dataTransfer.files[0]);
+  });
+  rawFile.addEventListener("change", (e) => { if (e.target.files[0]) uploadRaw(e.target.files[0]); });
+
+  async function uploadRaw(f) {
+    if (!state.serverLive) return;
+    document.getElementById("autoProgress").textContent = `正在上传视频：${f.name} ...`;
+    try {
+      const buf = await f.arrayBuffer();
+      const r = await fetch(`${state.apiBase}/api/upload?filename=${encodeURIComponent(f.name)}`, {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf,
+      });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || "上传失败");
+      if (!state.rawVideos.includes(d.filename)) state.rawVideos.unshift(d.filename);
+      fillRawSelect();
+      document.getElementById("selExisting").value = d.filename;
+      document.getElementById("rawDropTitle").textContent = `已选中：${d.filename}`;
+      document.getElementById("autoProgress").textContent = "视频已就绪，点击「开始自动计数」即可运行。";
+    } catch (err) {
+      document.getElementById("autoProgress").textContent = "上传失败：" + err.message;
+    }
+  }
+
+  document.getElementById("selColor").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (v === "red") setWavelength(632.8);
+    else if (v === "green") setWavelength(532.0);
+  });
+
+  document.getElementById("btnStartAuto").addEventListener("click", async () => {
+    if (!state.serverLive) return;
+    const chosen = document.getElementById("selExisting").value;
+    if (!chosen) {
+      document.getElementById("autoProgress").textContent = "请先在上方拖入或选择要分析的 .mp4 视频。";
+      return;
+    }
+    const btn = document.getElementById("btnStartAuto");
+    btn.disabled = true;
+    document.getElementById("autoProgress").textContent = "正在启动自动识别，请稍候...";
+    try {
+      const payload = {
+        video_rel: chosen,
+        engine: "ens3",
+        tta_mode: document.getElementById("selSpeed").value,
+        channel: document.getElementById("selColor").value,
+        roi_mode: "auto",
+        wavelength_nm: state.wavelengthNm,
+        start_sec: parseFloat(document.getElementById("inStartSec").value || "0"),
+        duration_sec: parseFloat(document.getElementById("inDurSec").value || "0"),
+      };
+      const r = await fetch(`${state.apiBase}/api/run`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || "启动失败");
+      state.jobId = d.job_id;
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(async () => {
+        try {
+          const jr = await fetch(`${state.apiBase}/api/jobs/${state.jobId}`);
+          const jd = await jr.json();
+          if (jd.status === "running") {
+            const elapsed = (jd.elapsed_sec || 0).toFixed(1);
+            if (jd.stage === "infer" && jd.total_frames > 0) {
+              const pct = Math.round(jd.progress || 0);
+              document.getElementById("autoProgress").textContent =
+                `正在逐帧分析 ${pct}%（${jd.cur_frame}/${jd.total_frames} 帧）· 已用时 ${elapsed} 秒`;
+            } else if (jd.stage === "encoding") {
+              document.getElementById("autoProgress").textContent =
+                `正在生成对比视频（92%）… 已用时 ${elapsed} 秒`;
+            } else if (jd.stage === "decoding") {
+              document.getElementById("autoProgress").textContent =
+                `正在提取条纹区域… 已用时 ${elapsed} 秒`;
+            } else {
+              document.getElementById("autoProgress").textContent =
+                `初始化模型中… 已用时 ${elapsed} 秒`;
+            }
+          } else if (jd.status === "done") {
+            clearInterval(state.pollTimer); btn.disabled = false;
+            const csvTxt = await (await fetch(jd.csv_url)).text();
+            const sp = parseCsv(csvTxt, jd.video_url, "我的视频");
+            state.customSample = sp;
+            importDrawer.classList.remove("is-open");
+            selectSample(0, 0);
+          } else {
+            clearInterval(state.pollTimer); btn.disabled = false;
+            document.getElementById("autoProgress").textContent =
+              "分析失败：" + (jd.error_msg || "请确认视频格式为常见 .mp4 后重试。");
+          }
+        } catch (pollErr) {
+          clearInterval(state.pollTimer); btn.disabled = false;
+          document.getElementById("autoProgress").textContent = "查询进度失败：" + pollErr.message;
+        }
+      }, 1000);
+    } catch (err) {
+      btn.disabled = false;
+      document.getElementById("autoProgress").textContent = "启动失败：" + err.message;
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea") return;
+    if (e.key === "Escape") {
+      importDrawer.classList.remove("is-open");
+      helpModal.classList.remove("is-open");
+      accuracyModal.classList.remove("is-open");
+      return;
+    }
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.key === ",") { e.preventDefault(); videoEl.pause(); updatePlayIcons(); seekTo(state.frameIdx - 1, true); }
+    else if (e.key === ".") { e.preventDefault(); videoEl.pause(); updatePlayIcons(); seekTo(state.frameIdx + 1, true); }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  const qSample = params.get("sample");
+  const qFrame = parseInt(params.get("frame") || "0", 10);
+  const qCalc = params.get("calc");
+  const qDrawer = params.get("drawer");
+  const qModal = params.get("modal");
+
+  const mappedId = qSample ? (SLUG_TO_ID[qSample] || qSample) : "d04e";
+  const initIdx = Math.max(0, getVisibleSamples().findIndex((s) => s.id === mappedId));
+  selectSample(initIdx, isNaN(qFrame) ? 0 : qFrame);
+  if (qCalc === "wavelength") setCalcMode("wavelength");
+  if (qDrawer === "import") importDrawer.classList.add("is-open");
+  if (qModal === "help") helpModal.classList.add("is-open");
+  if (qModal === "accuracy") accuracyModal.classList.add("is-open");
+
+  probeServer();
+})();
+</script>
+</body>
+</html>

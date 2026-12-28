@@ -1,0 +1,30 @@
+{
+  "nano": {
+    "tag": "FringeFlow-Nano-C32",
+    "path": "realtime_web/models/fringe_flow_nano.onnx",
+    "input_shape": [
+      1,
+      4,
+      128,
+      128
+    ],
+    "size_mb": 1.59,
+    "max_abs_diff": 2.29e-05,
+    "ort_cpu_4t_ms": 6.11,
+    "ort_cpu_4t_fps": 163.8
+  },
+  "m1_pro": {
+    "tag": "M1-Pro-6f-C32",
+    "path": "realtime_web/models/fringe_flow_m1_pro.onnx",
+    "input_shape": [
+      1,
+      6,
+      192,
+      192
+    ],
+    "size_mb": 18.04,
+    "max_abs_diff": 6.4e-06,
+    "ort_cpu_4t_ms": 46.1,
+    "ort_cpu_4t_fps": 21.7
+  }
+}
